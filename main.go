@@ -108,6 +108,9 @@ func (m *model) fetchSizes() tea.Cmd {
 			if isURL(input) {
 				size, err = getSizeFromURL(input)
 				explanation = "The HTML content at this URL"
+			} else if info, statErr := os.Stat(input); statErr == nil && info.Mode().IsRegular() {
+				size = int(info.Size())
+				explanation = "this file"
 			} else {
 				size = len(input)
 				explanation = "this string"
@@ -117,7 +120,7 @@ func (m *model) fetchSizes() tea.Cmd {
 				m.mu.Lock()
 				m.renderErr = err
 				m.mu.Unlock()
-				return nil
+				return tea.Quit()
 			}
 
 			// Determine some "human-friendly" sizes for comparison
@@ -153,7 +156,7 @@ func (m *model) fetchSizes() tea.Cmd {
 			return m.results[i].Size < m.results[j].Size
 		})
 
-		return nil
+		return tea.Quit()
 	}
 }
 
