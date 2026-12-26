@@ -17,7 +17,7 @@ import (
 
 type sizeResult struct {
 	Input       string
-	Size        int
+	Size        int64
 	Explanation string
 }
 
@@ -28,10 +28,10 @@ type model struct {
 	mu        sync.Mutex
 }
 
-func convertSizeToPercentageOfStrawmanString(size int) int {
+func convertSizeToPercentageOfStrawmanString(size int64) int64 {
 	// Render the rounded, human-legible version of the size, in comparison to the string:
 	// "Mary had a little lamb" - which is 22 bytes long
-	return int((float64(size) / float64(22)) * 100)
+	return int64((float64(size) / float64(22)) * 100)
 }
 
 func main() {
@@ -101,15 +101,18 @@ func (m *model) View() string {
 func (m *model) fetchSizes() tea.Cmd {
 	return func() tea.Msg {
 		for _, input := range m.inputs {
-			var size int
+			var size int64
 			var err error
 
 			explanation := ""
 			if isURL(input) {
 				size, err = getSizeFromURL(input)
 				explanation = "The HTML content at this URL"
+			} else if info, statErr := os.Stat(input); statErr == nil && info.Mode().IsRegular() {
+				size = info.Size()
+				explanation = "this file"
 			} else {
-				size = len(input)
+				size = int64(len(input))
 				explanation = "this string"
 			}
 
@@ -117,7 +120,7 @@ func (m *model) fetchSizes() tea.Cmd {
 				m.mu.Lock()
 				m.renderErr = err
 				m.mu.Unlock()
-				return nil
+				return tea.Quit()
 			}
 
 			// Determine some "human-friendly" sizes for comparison
@@ -153,7 +156,7 @@ func (m *model) fetchSizes() tea.Cmd {
 			return m.results[i].Size < m.results[j].Size
 		})
 
-		return nil
+		return tea.Quit()
 	}
 }
 
@@ -176,7 +179,7 @@ func isURL(input string) bool {
 	return false
 }
 
-func getSizeFromURL(url string) (int, error) {
+func getSizeFromURL(url string) (int64, error) {
 	resp, err := http.Get(url)
 	if err != nil {
 		return 0, errors.New("Error fetching URL: " + err.Error())
@@ -187,5 +190,5 @@ func getSizeFromURL(url string) (int, error) {
 	if err != nil {
 		return 0, errors.New("Error reading response body: " + err.Error())
 	}
-	return len(body), nil
+	return int64(len(body)), nil
 }
